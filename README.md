@@ -1,5 +1,5 @@
 # hackpad
-This is a hackpad I created. It includes three keys, a rotary knob, and a small OLED screen. I have not added any code for it because I am making it customizable so that a person can write code for it by himself. for specifically his purposes 
+This is a hackpad I created. It includes three keys, a rotary knob, and a small OLED screen. The code was written with Python and CircuitPython because I am a new person to coding, and I don't know many languages. Currently, I am only learning Python. 
 <img width="850" height="504" alt="image" src="https://github.com/user-attachments/assets/928a3468-5521-4d36-9d99-5c19be3a768c" />       
  
  This pad was created using the xiao Seed Studio Zao and with the help of three mechanical keys, one rotary encoder, and one OLED screen. This is a basic, micro pad I created as my first PCB project.
