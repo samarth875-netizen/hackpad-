@@ -1,0 +1,444 @@
+/* ==========================================================================
+   horrorahhai / styles.css
+   the desk, the mood, and one input box.
+   nothing here touches the 3d scene except sizing #view. don't forget that.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   palette
+   -------------------------------------------------------------------------- */
+:root {
+  --desk: #101010;         /* the one that actually matters */
+  --desk-lit: #1b1b1b;
+  --box: #161616;
+  --edge: #2e2e2e;
+  --ink: #eee;
+  --muted: #6a6a6a;
+  --ghost: #6e8082;
+  --ghost-dim: #3c4b4d;
+  --line: #242424;
+  --unused: #444;          /* leftover from the ascii version, delete someday */
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+   reset-ish
+   -------------------------------------------------------------------------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--desk);
+  /* faint pool of light in the middle so the desk isnt a flat void.
+     sits BEHIND the transparent webgl canvas, never on top of it. */
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 42%, var(--desk-lit) 0%, var(--desk) 72%);
+  background-repeat: no-repeat;
+  font-family: monospace;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --------------------------------------------------------------------------
+   atmosphere layers
+   all of these are pointer-events:none. the calculator must stay draggable.
+   -------------------------------------------------------------------------- */
+
+/* fine grain. 3 layered gradients so it doesn't look like a repeating png. */
+.film-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .20;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 2px, rgba(255,255,255,.012) 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 3px, rgba(0,0,0,.018) 3px 4px),
+    radial-gradient(circle at 30% 70%, rgba(255,255,255,.02), transparent 60%);
+  mix-blend-mode: screen;
+}
+
+/* darkened corners. classic, works every time. */
+.vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 40%, rgba(0,0,0,.55) 100%);
+}
+
+/* crt lines. very subtle. i toned it down twice, still maybe too much */
+.scanlines {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: .35;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 3px,
+    rgba(0, 0, 0, .16) 3px 4px
+  );
+}
+
+/* soft halo behind where the calculator sits */
+.desk-glow {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  left: 50%;
+  top: 44%;
+  width: min(760px, 90vw);
+  height: min(520px, 70vh);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(110,128,130,.055), transparent 70%);
+  filter: blur(18px);
+}
+
+/* corner brackets deleted. four spans for corners nobody looked at.
+   the rings moved into the brand, see below. */
+
+/* --------------------------------------------------------------------------
+   the 3d stage
+   -------------------------------------------------------------------------- */
+
+/* js sets the size too. css stretches, js keeps pixels sharp. dont remove either. */
+#view, #view canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+/* --------------------------------------------------------------------------
+   top bar
+   -------------------------------------------------------------------------- */
+.top-bar {
+  position: fixed;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 34px;
+  pointer-events: none;
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: #4a4a4a;
+}
+.top-left, .top-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* rings deleted. outer was the o-mark, inner was the green status dot.
+   plain name only now, less noise in the corner. */
+.brand-text { color: #9aa8a9; text-transform: lowercase; }
+.brand-sub { color: #3d3d3d; }
+
+/* unused since the dot went away. delete one day, i keep saying that. */
+@keyframes breathe {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   boot / loading
+   -------------------------------------------------------------------------- */
+.boot {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  text-align: center;
+}
+.boot-label {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: .35em;
+  color: #2f3a3b;
+}
+#wake {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: .2em;
+  color: #3c3c3c;
+}
+/* the hide. :has() is new-ish but everything i test on has it.
+   old approach was a .loaded class toggled from horror.js. deleted that, too coupled. */
+#view:has(canvas) ~ .boot { display: none; }
+
+.boot-sub {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: #2c2c2c;
+}
+.boot-bar {
+  margin-top: 12px;
+  width: 140px;
+  height: 2px;
+  background: #202020;
+  overflow: hidden;
+}
+.boot-bar-fill {
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: var(--ghost-dim);
+  animation: sweep 1.8s ease-in-out infinite;
+}
+@keyframes sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+/* ellipsis crawls. steps() so it ticks like an old terminal, not a smooth fade */
+.dots::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+}
+
+/* old spinner attempt, keeping for reference, do not uncomment
+@keyframes spin { to { transform: rotate(360deg); } }
+#wake::after { content:''; width:18px; height:18px; border:2px solid #333; border-top-color:#666; border-radius:50%; animation: spin 1s linear infinite; }
+*/
+
+/* --------------------------------------------------------------------------
+   noscript
+   -------------------------------------------------------------------------- */
+#noscript-note {
+  position: fixed;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 18vh;
+  margin: 0;
+  text-align: center;
+  color: #8A8A8A;
+}
+
+/* --------------------------------------------------------------------------
+   side rail (decoration)
+   -------------------------------------------------------------------------- */
+.side-rail {
+  position: fixed;
+  z-index: 3;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.rail-rule {
+  display: block;
+  width: 1px;
+  height: 46px;
+  background: linear-gradient(to bottom, transparent, #2e2e2e, transparent);
+}
+.rail-label {
+  writing-mode: vertical-rl;
+  font-size: 9px;
+  letter-spacing: .25em;
+  color: #313b3c;
+}
+
+/* --------------------------------------------------------------------------
+   hint under the box
+   -------------------------------------------------------------------------- */
+.hint {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: #4a4a4a;
+  white-space: nowrap;
+  pointer-events: none;
+}
+kbd {
+  padding: 1px 5px;
+  border: 1px solid #333;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 9px;
+  color: #7d8f91;
+}
+.hint-dot { color: #333; }
+
+/* --------------------------------------------------------------------------
+   the input
+   -------------------------------------------------------------------------- */
+.ask-wrap {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  width: min(480px, 92vw);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--box);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.ask-wrap:hover { border-color: #3a3a3a; }
+.ask-wrap:focus-within {
+  border-color: #3d5052;
+  /* glow moved inside the box. used to spill 4px outside, looked like
+     a second blue box glued to the outside of the black one. */
+  box-shadow: inset 0 0 0 1px rgba(110,128,130,.14);
+}
+
+.prompt-mark {
+  color: var(--ghost);
+  font-size: 13px;
+  user-select: none;
+}
+
+#ask {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 0;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  caret-color: var(--ghost);
+  outline: none;
+}
+
+#ask::placeholder { color: #555; }
+
+/* keyboard ring. dashed bc ghost. mouse gets nothing, thats fine.
+   negative offset keeps the ring inside the black box, not around it. */
+#ask:focus-visible {
+  outline: 2px dashed var(--ghost);
+  outline-offset: -3px;
+}
+
+/* little accent in the corner of the box */
+.ask-corner {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 14px;
+  height: 14px;
+  border-right: 1px solid var(--ghost-dim);
+  border-bottom: 1px solid var(--ghost-dim);
+  border-radius: 0 0 8px 0;
+  pointer-events: none;
+}
+
+/* selection was invisible on the dark box. annoyed me once. */
+#ask::selection { background: #3d4a4c; color: #EEE; }
+
+/* --------------------------------------------------------------------------
+   footer
+   -------------------------------------------------------------------------- */
+.foot {
+  position: fixed;
+  z-index: 3;
+  left: 34px;
+  right: 34px;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 9px;
+  letter-spacing: .16em;
+  color: #2f2f2f;
+  pointer-events: none;
+}
+/* --------------------------------------------------------------------------
+   responsive. small screens: hide the ornaments, keep the ghost.
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  .side-rail, .brand-sub { display: none; }
+  .top-bar { padding: 16px 20px; }
+  .foot { left: 20px; right: 20px; font-size: 8px; }
+}
+
+@media (max-height: 520px) {
+  .boot-sub, .boot-bar { display: none; }
+  .hint { bottom: 8px; }
+  .ask-wrap { bottom: 28px; }
+}
+
+/* --------------------------------------------------------------------------
+   reduced motion: calm desk, no blinking, no crawling dots
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .dots::after { animation: none; content: '...'; }
+  .boot-bar-fill { animation: none; width: 100%; }
+  .ask-wrap, #ask { transition: none; }
+}
+
+/* --------------------------------------------------------------------------
+   leftovers from earlier versions. harmless, keep for now.
+   -------------------------------------------------------------------------- */
+/*
+#overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  color: #4a5a5c;
+  font-size: 10px;
+  white-space: pre;
+}
+#lcd-overlay {
+  position: fixed;
+  transform: rotate(-6deg);
+  color: #1a1d1f;
+}
+#view canvas { filter: contrast(1.05); }
+body.haunted .vignette { opacity: .9; }
+
+.old-glow {
+  box-shadow: 0 0 60px #6e8082;
+  animation: flicker 3s infinite;
+}
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  7% { opacity: .4; }
+  9% { opacity: .9; }
+}
+*/

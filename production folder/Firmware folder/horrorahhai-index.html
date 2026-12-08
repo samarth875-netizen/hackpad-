@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>calculator</title>
+  <meta name="description" content="a haunted calculator. ask it anything, it answers on its own screen.">
+  <meta name="theme-color" content="#101010">
+  <meta property="og:title" content="calculator">
+  <meta property="og:description" content="ask the ghost in the calculator. it answers on the lcd, not in a chat box.">
+  <!-- og:type went here, removed it, nobody shares this anyway -->
+  <meta name="color-scheme" content="dark">
+
+  <!-- head notes, because future me always forgets why any of this is here:
+       - no build step. root files are served by vercel, public/ by server.js.
+       - three comes from unpkg, so this page needs a network connection.
+       - the importmap has to stay before the module script or three blows up.
+       - meta tags below are for link previews. half of them are probably ignored.
+  -->
+
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <!-- <link rel="icon" href="./favicon.png">  old png, keep forgetting to delete -->
+  <link rel="stylesheet" href="./styles.css">
+  <!-- stuck on 0.166.1, a later version messed with the uv flip on me -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.166.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.166.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- ======================================================================
+       atmosphere only. all of this sits behind the webgl canvas or has
+       pointer-events:none, so dragging the calculator still works.
+
+       order matters a little: grain, vignette, scanlines, then the glow.
+       the glow is z-index 0 with the canvas, the rest are z-index 1.
+       if the desk ever looks washed out, check these opacities first.
+       ====================================================================== -->
+  <div class="film-grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="desk-glow" aria-hidden="true"></div>
+
+  <!-- corner brackets are gone. four spans for a decoration nobody saw.
+       dots and rings moved into the brand instead, feels less scattered. -->
+
+  <!-- the actual 3d desk. everything the ghost draws lands in here. -->
+  <div id="view"></div>
+
+  <!-- tiny label in the top left. not a nav, just a name tag.
+       tried rings behind the name, then deleted them. two circles staring
+       over your shoulder was too much. plain text is calmer. -->
+  <header class="top-bar">
+    <div class="top-left">
+      <span class="brand-text">horrorahhai</span>
+      <span class="brand-sub">/ 01</span>
+    </div>
+    <div class="top-right">
+      <span id="status-text">listening</span>
+    </div>
+  </header>
+
+  <!-- shown while glb downloads. css kills it when the canvas lands. -->
+  <section class="boot" aria-live="polite">
+    <p class="boot-label">BOOT SEQUENCE</p>
+    <p id="wake">waking up<span class="dots"></span></p>
+    <p class="boot-sub">loading the model, then the haunt</p>
+    <div class="boot-bar" aria-hidden="true"><span class="boot-bar-fill"></span></div>
+  </section>
+
+  <!-- ======================================================================
+       boot notes, for the next time i break this:
+
+       1. #wake lives inside .boot. css hides the WHOLE .boot when #view
+          gets its canvas. don't move #wake outside .boot or it stays up.
+       2. the dots are css content, not text. screen readers read "waking up"
+          only, which is fine.
+       3. old version had a progress bar driven by GLTFLoader's onProgress.
+          it jumped from 0 to 100 instantly because the file is small-ish
+          and brotli'd. faked the sweep in css instead. good enough.
+       4. definately no audio. i tried a low hum once, felt cheesy.
+       ====================================================================== -->
+
+  <noscript>
+    <p id="noscript-note">the ghost needs javascript. turn it on and come back.</p>
+  </noscript>
+
+  <!-- old floating overlay experiment, the lcd paint replaced all of this
+  <div id="overlay"><pre id="ascii"></pre></div>
+  <div id="lcd-overlay"><span id="overlay-text"></span></div>
+  -->
+
+  <!-- side rail, decoration. i keep meaning to make it show something useful -->
+  <aside class="side-rail" aria-hidden="true">
+    <span class="rail-rule"></span>
+    <span class="rail-label">HAUNT / ACTIVE</span>
+    <span class="rail-rule"></span>
+  </aside>
+
+  <!-- ======================================================================
+       ornament pile, part two.
+
+       the side rail used to be a volume slider for a sound that never
+       shipped. left the markup because the vertical text looked nice.
+       if anyone asks what HAUNT / ACTIVE means: nothing. it's a mood.
+       ====================================================================== -->
+
+  <!-- hint under the input. fades once they ask something (TODO) -->
+  <p class="hint">
+    <kbd>enter</kbd> to ask
+    <span class="hint-dot">&middot;</span>
+    drag to look around
+  </p>
+
+  <!-- ======================================================================
+       the input. this is the whole ui, basically.
+
+       - id="ask" is used by horror.js, do not rename it.
+       - maxlength 500 matches the check in server.js and api/chat.js.
+         if one of them changes, all three have to change. annoying but fine.
+       - autocomplete/spellcheck off so the browser doesn't draw a red
+         squiggle under "ahh". happened once, looked terrible.
+       - aria-label is there so screen readers get a name. the placeholder
+         isn't a label, i know, i just never got round to a real <label>.
+       ====================================================================== -->
+  <div class="ask-wrap">
+    <span class="prompt-mark" aria-hidden="true">&gt;_</span>
+    <input id="ask" type="text" maxlength="500" autocomplete="off" spellcheck="false"
+           placeholder="ask anything, press enter" aria-label="your question">
+    <span class="ask-corner" aria-hidden="true"></span>
+  </div>
+
+  <!-- footer. build tag is fake, i just like how it looks -->
+  <footer class="foot">
+    <span>MODEL / POLY BY GOOGLE &middot; CC-BY 3.0</span>
+    <span>BUILD 0.0.7 &middot; LOCAL</span>
+  </footer>
+
+  <!-- ======================================================================
+       footer notes / things i tried and undid
+
+       - first version had a big ASCII banner across the top. removed in v2.
+       - then a model-viewer overlay with the answer floating above the keys.
+         that looked like a subtitled movie, not a calculator. removed.
+       - then flickering lights. fun for ten seconds, then annoying. removed.
+       - what's left: a real 3d model with its own lcd texture, answers painted
+         into it. that's the whole trick. don't overbuild it again.
+
+       TODOs, in no particular order:
+       - fade the hint after the first question
+       - maybe a "clear" key that just empties the lcd
+       - let long answers page instead of shrinking the font forever
+       - stop checking git history for the ascii version, it's gone
+
+       small joke in the footer: BUILD 0.0.7 is not a real version.
+       package.json says 1.0.0. nobody has noticed yet.
+
+       removed the "answers on the lcd, not here" line too. three bits of
+       text along the bottom was one too many. the calculator says it better.
+       ====================================================================== -->
+
+  <!-- TODO: hint line should fade out after the first question. later. -->
+  <script type="module" src="./horror.js"></script>
+</body>
+</html>
